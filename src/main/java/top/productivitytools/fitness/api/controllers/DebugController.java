@@ -25,7 +25,7 @@ public class DebugController {
 
     @GetMapping("/appName")
     public String AppName() {
-        return "PTFitness";
+        return "PTFitnessWorkouts";
     }
 
     @GetMapping("/date")
