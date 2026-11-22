@@ -45,6 +45,12 @@ jobs:
         distribution: 'temurin'
         cache: 'gradle'
 
+    - name: Ensure PostgreSQL database exists (local PostgreSQL)
+      if: matrix.target-runner == 'T460Ubuntu1'
+      run: |
+        echo "Ensuring database 'ptfitness-workouts' exists on local PostgreSQL..."
+        sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = 'ptfitness-workouts'" | grep -q 1 || sudo -u postgres createdb "ptfitness-workouts"
+
     - name: Build with Gradle
       run: |
         chmod +x gradlew
