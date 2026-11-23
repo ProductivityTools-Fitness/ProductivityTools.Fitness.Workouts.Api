@@ -17,13 +17,14 @@ jobs:
             db-user: "postgres"
             # The Catalog API runs on its own VM in GCP; GCE internal DNS resolves the instance
             # name to its current internal IP even after the VM is recreated.
-            catalog-api-url: "http://fitness-catalog-api:8085/api"
+            # Port 8095 is the internal VPC-only read-only port (port 8085 requires Firebase OAuth).
+            catalog-api-url: "http://fitness-catalog-api:8095/api"
           - target-runner: "T460Ubuntu1"
             server-port: "8084"
             db-url: "jdbc:postgresql://localhost:5432/ptfitness-workouts"
             db-user: "postgres"
             # Both APIs share the same machine at home.
-            catalog-api-url: "http://localhost:8085/api"
+            catalog-api-url: "http://localhost:8095/api"
 
     runs-on: [ self-hosted, "${{ matrix.target-runner }}" ]
 
