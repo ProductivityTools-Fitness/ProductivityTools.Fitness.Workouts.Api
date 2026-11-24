@@ -12,8 +12,10 @@ import top.productivitytools.fitness.api.dto.catalog.CatalogExerciseDto;
 import top.productivitytools.fitness.api.dto.catalog.CatalogSearchResultDto;
 import top.productivitytools.fitness.api.entities.Exercise;
 import top.productivitytools.fitness.api.entities.ExerciseImage;
+import top.productivitytools.fitness.api.entities.FitnessUser;
 import top.productivitytools.fitness.api.repositories.ExerciseImageRepository;
 import top.productivitytools.fitness.api.repositories.ExerciseRepository;
+import top.productivitytools.fitness.api.security.UserContext;
 
 import java.util.List;
 import java.util.Map;
@@ -94,6 +96,9 @@ public class CatalogService {
         )).toList();
     }
 
+    public record ReimportAllResult(int updated, int failed) {
+    }
+
     /**
      * Copies an exercise from the catalogue into the local database. Idempotent: importing the
      * same exercise twice returns the row created the first time. If an existing row has not yet
@@ -101,12 +106,56 @@ public class CatalogService {
      */
     @Transactional
     public Exercise importExercise(String catalogExerciseId) {
+        return syncFromCatalog(catalogExerciseId, false);
+    }
+
+    /**
+     * Forces a fresh copy of metadata and animation from Fitness.Catalog.Api into the existing
+     * local row (preserving {@code exercise.id}, workout history, {@code trackingType}, and
+     * {@code wakeLockSentinel}). Restricted to administrators.
+     */
+    @Transactional
+    public Exercise reimportExercise(String catalogExerciseId) {
+        requireAdmin();
+        return syncFromCatalog(catalogExerciseId, true);
+    }
+
+    /**
+     * Refreshes every locally imported catalog exercise from Fitness.Catalog.Api in-place.
+     * Restricted to administrators.
+     */
+    @Transactional
+    public ReimportAllResult reimportAllExercises() {
+        requireAdmin();
+        List<Exercise> imported = exerciseRepository.findByCatalogExerciseIdIsNotNull();
+        int updated = 0;
+        int failed = 0;
+        for (Exercise exercise : imported) {
+            try {
+                syncFromCatalog(exercise.getCatalogExerciseId(), true);
+                updated++;
+            } catch (RuntimeException e) {
+                log.warn("Failed to re-import catalog exercise {}: {}", exercise.getCatalogExerciseId(), e.getMessage());
+                failed++;
+            }
+        }
+        return new ReimportAllResult(updated, failed);
+    }
+
+    private void requireAdmin() {
+        FitnessUser user = UserContext.getCurrentUser();
+        if (user == null || !Boolean.TRUE.equals(user.getIsAdmin())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only administrators can re-import system exercises");
+        }
+    }
+
+    private Exercise syncFromCatalog(String catalogExerciseId, boolean forceRefresh) {
         if (catalogExerciseId == null || catalogExerciseId.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Catalog exercise ID must not be empty");
         }
 
         Optional<Exercise> existing = exerciseRepository.findByCatalogExerciseId(catalogExerciseId);
-        if (existing.isPresent() && existing.get().getImageFileName() != null
+        if (!forceRefresh && existing.isPresent() && existing.get().getImageFileName() != null
                 && exerciseImageRepository.findByExercise(existing.get()).isPresent()) {
             return existing.get();
         }

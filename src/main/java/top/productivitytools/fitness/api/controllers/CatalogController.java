@@ -34,6 +34,16 @@ public class CatalogController {
         return catalogService.importExercise(catalogExerciseId);
     }
 
+    @PostMapping("/reimport/{catalogExerciseId}")
+    public Exercise reimportExercise(@PathVariable String catalogExerciseId) {
+        return catalogService.reimportExercise(catalogExerciseId);
+    }
+
+    @PostMapping("/reimport-all")
+    public CatalogService.ReimportAllResult reimportAllExercises() {
+        return catalogService.reimportAllExercises();
+    }
+
     /**
      * Preview of the animation for an exercise that has not been imported yet, streamed
      * through from the catalogue. Imported exercises are served from the local copy by

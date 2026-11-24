@@ -27,6 +27,9 @@ public class FitnessUser {
     @Column(name = "default_rest_timer_seconds")
     private Integer defaultRestTimerSeconds = 90;
 
+    @Column(name = "is_admin", nullable = false)
+    private Boolean isAdmin = false;
+
     @Column(name = "created_at")
     private OffsetDateTime createdAt = OffsetDateTime.now();
 

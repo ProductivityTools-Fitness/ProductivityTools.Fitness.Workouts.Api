@@ -14,5 +14,7 @@ public interface CatalogExerciseRepository extends JpaRepository<Exercise, Long>
 
     List<Exercise> findByCatalogExerciseIdIn(List<String> catalogExerciseIds);
 
+    List<Exercise> findByCatalogExerciseIdIsNotNull();
+
     List<Exercise> findByCatalogExerciseIdIsNotNullAndImageFileNameIsNull();
 }

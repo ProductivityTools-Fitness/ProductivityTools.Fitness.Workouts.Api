@@ -350,6 +350,7 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
                         String username = (name != null && !name.isBlank()) ? name : email.split("@")[0];
                         newUser.setUsername(username);
                         newUser.setDefaultRestTimerSeconds(90);
+                        newUser.setIsAdmin(isEmailAllowed(email));
                         return userRepository.save(newUser);
                     } catch (Exception e) {
                         return userRepository.findByEmail(email)

@@ -1,16 +1,22 @@
 package top.productivitytools.fitness.api.services;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import top.productivitytools.fitness.api.dto.catalog.CatalogExerciseDto;
 import top.productivitytools.fitness.api.dto.catalog.CatalogSearchResultDto;
 import top.productivitytools.fitness.api.entities.Exercise;
 import top.productivitytools.fitness.api.entities.ExerciseImage;
+import top.productivitytools.fitness.api.entities.FitnessUser;
+import top.productivitytools.fitness.api.entities.TrackingType;
 import top.productivitytools.fitness.api.repositories.ExerciseImageRepository;
 import top.productivitytools.fitness.api.repositories.ExerciseRepository;
+import top.productivitytools.fitness.api.security.UserContext;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -209,6 +215,61 @@ class CatalogServiceTest {
 
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> catalogService.importExercise("fp_ghost"));
+    }
+
+    @AfterEach
+    void clearUserContext() {
+        UserContext.clear();
+    }
+
+    @Test
+    void reimportExercise_WhenAdmin_OverwritesMetadataInPlaceWhilePreservingIdAndSettings() {
+        FitnessUser admin = new FitnessUser();
+        admin.setEmail("pwujczyk@gmail.com");
+        admin.setIsAdmin(true);
+        UserContext.setCurrentUser(admin);
+
+        Exercise existing = new Exercise();
+        existing.setId(42L);
+        existing.setCatalogExerciseId("fp_bench_press");
+        existing.setName("bench press");
+        existing.setEquipmentCategory("body weight");
+        existing.setImageFileName("bench-press.gif");
+        existing.setTrackingType(TrackingType.WEIGHT_REPS);
+        existing.setWakeLockSentinel(true);
+
+        CatalogExerciseDto updatedInCatalog = new CatalogExerciseDto(
+                "fp_bench_press", "bench press", "chest", "barbell", "pectorals",
+                List.of("chest"), List.of("barbell"), List.of("pectorals"),
+                List.of("triceps"), List.of("Press bar up."), "bench-press.gif", true);
+
+        when(exerciseRepository.findByCatalogExerciseId("fp_bench_press")).thenReturn(Optional.of(existing));
+        when(catalogClient.getExercise("fp_bench_press")).thenReturn(Optional.of(updatedInCatalog));
+        when(exerciseRepository.save(any(Exercise.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(catalogClient.getImage("fp_bench_press")).thenReturn(Optional.empty());
+
+        Exercise result = catalogService.reimportExercise("fp_bench_press");
+
+        assertEquals(42L, result.getId());
+        assertEquals("barbell", result.getEquipmentCategory());
+        assertEquals("chest", result.getBodyCategory());
+        assertEquals("pectorals", result.getTargetMuscle());
+        assertEquals(List.of("triceps"), result.getSecondaryMuscles());
+        assertTrue(result.getWakeLockSentinel());
+        assertEquals(TrackingType.WEIGHT_REPS, result.getTrackingType());
+    }
+
+    @Test
+    void reimportExercise_WhenNotAdmin_Returns403Forbidden() {
+        FitnessUser regularUser = new FitnessUser();
+        regularUser.setEmail("user@example.com");
+        regularUser.setIsAdmin(false);
+        UserContext.setCurrentUser(regularUser);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> catalogService.reimportExercise("fp_bench_press"));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        verify(catalogClient, never()).getExercise(anyString());
     }
 
     /** Small holder so the assertions can reach the captured entity. */
