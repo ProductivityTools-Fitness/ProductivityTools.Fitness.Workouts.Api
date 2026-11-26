@@ -15,6 +15,7 @@ import java.util.Optional;
 public interface WorkoutRepository extends JpaRepository<Workout, Long> {
     List<Workout> findAllByOrderByStartTimeDesc();
     List<Workout> findByUserIdOrderByStartTimeDesc(Long userId);
+    List<Workout> findByUserIdAndStartTimeGreaterThanEqualOrderByStartTimeDesc(Long userId, OffsetDateTime since);
 
     @Query("""
         SELECT new top.productivitytools.fitness.api.dto.responses.WorkoutSummaryDto(
