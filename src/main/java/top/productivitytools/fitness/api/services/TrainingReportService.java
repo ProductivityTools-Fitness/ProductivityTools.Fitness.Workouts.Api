@@ -60,7 +60,11 @@ public class TrainingReportService {
     TrainingReportDto computeReport(List<Workout> workouts, int days, OffsetDateTime fromDate, OffsetDateTime now) {
         double weeks = Math.max(days / 7.0, 1.0);
 
-        int totalWorkouts = workouts.size();
+        List<Workout> startedWorkouts = workouts.stream()
+                .filter(w -> w.getStartTime() != null && !"PLANNED".equalsIgnoreCase(w.getStatus()))
+                .toList();
+
+        int totalWorkouts = startedWorkouts.size();
         int totalCompletedSets = 0;
         double totalVolumeKg = 0.0;
         long totalDurationSeconds = 0L;
@@ -70,7 +74,7 @@ public class TrainingReportService {
         Map<Long, ExerciseAccumulator> exerciseMap = new LinkedHashMap<>();
         List<WorkoutLogDto> recentWorkouts = new ArrayList<>();
 
-        for (Workout workout : workouts) {
+        for (Workout workout : startedWorkouts) {
             int durationSec = resolveDurationSeconds(workout);
             if (durationSec > 0) {
                 totalDurationSeconds += durationSec;

@@ -20,6 +20,7 @@ public interface WorkoutExerciseRepository extends JpaRepository<WorkoutExercise
         WHERE w.user.id = :userId
           AND w.id != :currentWorkoutId
           AND we.exercise.id = :exerciseId
+          AND w.startTime IS NOT NULL
           AND (w.startTime < :currentWorkoutStartTime OR (w.startTime = :currentWorkoutStartTime AND w.id < :currentWorkoutId))
           AND we.sets IS NOT EMPTY
         ORDER BY w.startTime DESC, w.id DESC
@@ -38,6 +39,7 @@ public interface WorkoutExerciseRepository extends JpaRepository<WorkoutExercise
         JOIN FETCH we.workout w
         WHERE w.user.id = :userId
           AND we.exercise.id = :exerciseId
+          AND w.startTime IS NOT NULL
           AND we.sets IS NOT EMPTY
         ORDER BY w.startTime DESC, w.id DESC
     """)

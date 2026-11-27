@@ -123,6 +123,18 @@ public class WorkoutController {
         return workoutService.updateExerciseRestTimer(request.workoutExerciseId(), request.restTimerSeconds());
     }
 
+    public record StartWorkoutRequest(
+        Long workoutId
+    ) {}
+
+    @PostMapping("/startWorkout")
+    public Workout startWorkout(@RequestBody StartWorkoutRequest request) {
+        if (request == null || request.workoutId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Workout ID must be provided in request body");
+        }
+        return workoutService.startWorkout(request.workoutId());
+    }
+
     public record CompleteWorkoutRequest(
         Long workoutId
     ) {}

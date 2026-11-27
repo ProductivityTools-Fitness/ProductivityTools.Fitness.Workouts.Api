@@ -30,8 +30,8 @@ public class Workout {
     @Column(nullable = false, length = 150)
     private String title = "Log Workout";
 
-    @Column(name = "start_time", nullable = false)
-    private OffsetDateTime startTime = OffsetDateTime.now();
+    @Column(name = "start_time")
+    private OffsetDateTime startTime;
 
     @Column(name = "end_time")
     private OffsetDateTime endTime;
@@ -40,7 +40,7 @@ public class Workout {
     private Integer durationSeconds = 0;
 
     @Column(nullable = false, length = 30)
-    private String status = "IN_PROGRESS";
+    private String status = "PLANNED";
 
     @Column(columnDefinition = "TEXT")
     private String notes;

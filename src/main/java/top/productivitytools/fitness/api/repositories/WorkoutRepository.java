@@ -33,7 +33,7 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
         )
         FROM Workout w
         WHERE w.user.id = :userId
-        ORDER BY w.startTime DESC
+        ORDER BY CASE WHEN w.startTime IS NULL THEN 0 ELSE 1 END ASC, COALESCE(w.startTime, w.createdAt) DESC, w.id DESC
     """)
     List<WorkoutSummaryDto> findSummariesByUserId(@Param("userId") Long userId);
 

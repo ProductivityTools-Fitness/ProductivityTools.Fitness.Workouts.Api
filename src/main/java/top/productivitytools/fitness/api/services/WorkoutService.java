@@ -67,11 +67,14 @@ public class WorkoutService {
         FitnessUser currentUser = getCurrentUser();
         workout.setUser(currentUser);
 
-        if (workout.getStartTime() == null) {
-            workout.setStartTime(OffsetDateTime.now());
-        }
         boolean isNew = workout.getId() == null;
         if (isNew) {
+            if (workout.getStatus() == null || workout.getStatus().isBlank()) {
+                workout.setStatus("PLANNED");
+            }
+            if (!"PLANNED".equalsIgnoreCase(workout.getStatus()) && workout.getStartTime() == null) {
+                workout.setStartTime(OffsetDateTime.now());
+            }
             if (workout.getWorkoutNumber() == null) {
                 int nextNumber = repository.findMaxWorkoutNumberByUserId(currentUser.getId()) + 1;
                 workout.setWorkoutNumber(nextNumber);
@@ -207,8 +210,9 @@ public class WorkoutService {
         if (userId == null || exerciseId == null) {
             return Optional.empty();
         }
+        OffsetDateTime effectiveTime = currentWorkoutStartTime != null ? currentWorkoutStartTime : OffsetDateTime.now();
         List<WorkoutExercise> past = workoutExerciseRepository.findPastExercises(
-                userId, exerciseId, currentWorkoutId, currentWorkoutStartTime, PageRequest.of(0, 1)
+                userId, exerciseId, currentWorkoutId, effectiveTime, PageRequest.of(0, 1)
         );
         return past.isEmpty() ? Optional.empty() : Optional.of(past.get(0));
     }
@@ -327,6 +331,25 @@ public class WorkoutService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "WorkoutExercise not found with id: " + workoutExerciseId));
         workoutExercise.setRestTimerSeconds(restTimerSeconds);
         return workoutExerciseRepository.save(workoutExercise);
+    }
+
+    @Transactional
+    public Workout startWorkout(Long workoutId) {
+        if (workoutId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Workout ID must be provided");
+        }
+        Workout workout = repository.findById(workoutId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found with id: " + workoutId));
+
+        OffsetDateTime now = OffsetDateTime.now();
+        workout.setStatus("IN_PROGRESS");
+        workout.setStartTime(now);
+        workout.setEndTime(null);
+        workout.setDurationSeconds(0);
+        workout.setUpdatedAt(now);
+        Workout saved = repository.save(workout);
+        populatePreviousSetStats(saved);
+        return saved;
     }
 
     @Transactional

@@ -523,4 +523,41 @@ class WorkoutServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
+
+    @Test
+    void save_NewWorkout_DefaultsToPlannedWithNullStartTime() {
+        Workout newWorkout = new Workout();
+        when(workoutRepository.findMaxWorkoutNumberByUserId(1L)).thenReturn(10);
+        when(workoutRepository.save(any(Workout.class))).thenAnswer(inv -> {
+            Workout w = inv.getArgument(0);
+            w.setId(200L);
+            return w;
+        });
+
+        Workout saved = workoutService.save(newWorkout);
+
+        assertEquals("PLANNED", saved.getStatus());
+        assertNull(saved.getStartTime());
+        assertEquals(11, saved.getWorkoutNumber());
+        assertEquals("Trening #11", saved.getTitle());
+    }
+
+    @Test
+    void startWorkout_SetsInProgressAndStartTime() {
+        Workout planned = new Workout();
+        planned.setId(201L);
+        planned.setUser(user);
+        planned.setStatus("PLANNED");
+        planned.setStartTime(null);
+
+        when(workoutRepository.findById(201L)).thenReturn(Optional.of(planned));
+        when(workoutRepository.save(any(Workout.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Workout started = workoutService.startWorkout(201L);
+
+        assertEquals("IN_PROGRESS", started.getStatus());
+        assertNotNull(started.getStartTime());
+        assertNull(started.getEndTime());
+        assertEquals(0, started.getDurationSeconds());
+    }
 }
