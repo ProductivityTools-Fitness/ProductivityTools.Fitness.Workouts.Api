@@ -6,25 +6,47 @@ on:
   workflow_dispatch: # Allow manual trigger
 
 jobs:
+  get-runners:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-runners.outputs.matrix }}
+      has_runners: ${{ steps.set-runners.outputs.has_runners }}
+    steps:
+      - name: Pobierz aktywne runnery
+        id: set-runners
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          MATRIX=$(gh api /repos/${{ github.repository }}/actions/runners | jq -c '{
+            include: [
+              .runners[]
+              | select(.status == "online")
+              | (any(.labels[]; .name == "pwtag")) as $is_local
+              | {
+                  "target-runner": .name,
+                  "server-port": "8084",
+                  "db-url": (if $is_local then "jdbc:postgresql://localhost:5432/ptfitness-workouts" else "jdbc:postgresql://10.10.0.2:5432/ptfitness-workouts" end),
+                  "db-user": "postgres",
+                  "catalog-api-url": (if $is_local then "http://localhost:8095/api" else "http://fitness-catalog-api:8095/api" end),
+                  "local-db": $is_local
+                }
+            ]
+          }')
+          echo "Matrix: $MATRIX"
+          echo "matrix=$MATRIX" >> $GITHUB_OUTPUT
+          COUNT=$(echo "$MATRIX" | jq '.include | length')
+          if [ "$COUNT" -gt 0 ]; then
+            echo "has_runners=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_runners=false" >> $GITHUB_OUTPUT
+          fi
+
   build-and-deploy:
+    needs: get-runners
+    if: needs.get-runners.outputs.has_runners == 'true'
     strategy:
       fail-fast: false # Pozwala jednemu runnerowi dokończyć wdrożenie nawet jeśli drugi napotka błąd
-      matrix:
-        include:
-          - target-runner: "fitness-workouts-api"
-            server-port: "8084"
-            db-url: "jdbc:postgresql://10.10.0.2:5432/ptfitness-workouts"
-            db-user: "postgres"
-            # The Catalog API runs on its own VM in GCP; GCE internal DNS resolves the instance
-            # name to its current internal IP even after the VM is recreated.
-            # Port 8095 is the internal VPC-only read-only port (port 8085 requires Firebase OAuth).
-            catalog-api-url: "http://fitness-catalog-api:8095/api"
-          - target-runner: "T460Ubuntu1"
-            server-port: "8084"
-            db-url: "jdbc:postgresql://localhost:5432/ptfitness-workouts"
-            db-user: "postgres"
-            # Both APIs share the same machine at home.
-            catalog-api-url: "http://localhost:8095/api"
+      matrix: ${{ fromJson(needs.get-runners.outputs.matrix) }}
 
     runs-on: [ self-hosted, "${{ matrix.target-runner }}" ]
 
@@ -47,7 +69,7 @@ jobs:
         cache: 'gradle'
 
     - name: Ensure PostgreSQL database exists (local PostgreSQL)
-      if: matrix.target-runner == 'T460Ubuntu1'
+      if: matrix.local-db == true
       run: |
         echo "Ensuring database 'ptfitness-workouts' exists on local PostgreSQL..."
         sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = 'ptfitness-workouts'" | grep -q 1 || sudo -u postgres createdb "ptfitness-workouts"
