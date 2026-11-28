@@ -10,6 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.ChatMessageDto;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.CoachChatRequest;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.CoachChatResponse;
+import top.productivitytools.fitness.api.dto.coach.CoachDtos.CoachDebugDto;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.CoachProfileDto;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.CoachStatusDto;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.PlanWorkoutRequest;
@@ -109,13 +110,12 @@ public class CoachService {
                 + "\nDocelowy czas treningu: ok. " + durationMinutes + " min."
                 + "\nZwróć WYŁĄCZNIE poprawny obiekt JSON zgodny ze schematem.";
 
-        String rawJson = geminiClient.generateContent(
-                systemPrompt,
-                List.of(new GeminiClient.Message("user", promptText)),
-                true
-        );
+        List<GeminiClient.Message> sent = List.of(new GeminiClient.Message("user", promptText));
+        GeminiClient.GeminiResult result = geminiClient.generateContentDetailed(systemPrompt, sent, true);
+        boolean includeDebug = request != null && Boolean.TRUE.equals(request.debug());
+        CoachDebugDto debugDto = includeDebug ? buildDebugDto(systemPrompt, sent, result) : null;
 
-        return parseAndValidatePlan(rawJson, availableExercises);
+        return parseAndValidatePlan(result.text(), availableExercises, debugDto);
     }
 
     @Transactional
@@ -221,8 +221,30 @@ public class CoachService {
         }
         messages.add(new GeminiClient.Message("user", request.message().trim()));
 
-        String reply = geminiClient.generateContent(systemPrompt, messages, false);
-        return new CoachChatResponse(reply, geminiClient.getModel());
+        GeminiClient.GeminiResult result = geminiClient.generateContentDetailed(systemPrompt, messages, false);
+        boolean includeDebug = Boolean.TRUE.equals(request.debug());
+        CoachDebugDto debugDto = includeDebug ? buildDebugDto(systemPrompt, messages, result) : null;
+        return new CoachChatResponse(result.text(), geminiClient.getModel(), debugDto);
+    }
+
+    private CoachDebugDto buildDebugDto(
+            String systemPrompt,
+            List<GeminiClient.Message> sent,
+            GeminiClient.GeminiResult result
+    ) {
+        List<ChatMessageDto> sentDtos = sent.stream()
+                .map(m -> new ChatMessageDto(m.role(), m.text()))
+                .toList();
+        return new CoachDebugDto(
+                geminiClient.getModel(),
+                result.durationMs(),
+                result.promptTokenCount(),
+                result.candidatesTokenCount(),
+                result.totalTokenCount(),
+                systemPrompt,
+                sentDtos,
+                result.text()
+        );
     }
 
     private String buildPlanSystemPrompt(
@@ -297,7 +319,7 @@ public class CoachService {
         }
     }
 
-    PlannedWorkoutDto parseAndValidatePlan(String rawJson, List<Exercise> availableExercises) {
+    PlannedWorkoutDto parseAndValidatePlan(String rawJson, List<Exercise> availableExercises, CoachDebugDto debugDto) {
         String cleaned = stripCodeFences(rawJson);
         JsonNode root;
         try {
@@ -384,7 +406,7 @@ public class CoachService {
             );
         }
 
-        return new PlannedWorkoutDto(title, coachSummary, workoutNotes, exercises);
+        return new PlannedWorkoutDto(title, coachSummary, workoutNotes, exercises, debugDto);
     }
 
     private static String stripCodeFences(String raw) {

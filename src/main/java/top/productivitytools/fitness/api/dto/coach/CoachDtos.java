@@ -18,7 +18,8 @@ public final class CoachDtos {
     public record PlanWorkoutRequest(
             String prompt,
             Integer durationMinutes,
-            Integer lookbackDays
+            Integer lookbackDays,
+            Boolean debug
     ) {}
 
     public record PlannedSetDto(
@@ -37,11 +38,23 @@ public final class CoachDtos {
             List<PlannedSetDto> sets
     ) {}
 
+    public record CoachDebugDto(
+            String model,
+            long durationMs,
+            Integer promptTokenCount,
+            Integer candidatesTokenCount,
+            Integer totalTokenCount,
+            String systemInstruction,
+            List<ChatMessageDto> sentMessages,
+            String rawResponse
+    ) {}
+
     public record PlannedWorkoutDto(
             String title,
             String coachSummary,
             String workoutNotes,
-            List<PlannedExerciseDto> exercises
+            List<PlannedExerciseDto> exercises,
+            CoachDebugDto debug
     ) {}
 
     public record ChatMessageDto(
@@ -52,12 +65,14 @@ public final class CoachDtos {
     public record CoachChatRequest(
             String message,
             List<ChatMessageDto> history,
-            Integer lookbackDays
+            Integer lookbackDays,
+            Boolean debug
     ) {}
 
     public record CoachChatResponse(
             String reply,
-            String model
+            String model,
+            CoachDebugDto debug
     ) {}
 
     public record CoachStatusDto(

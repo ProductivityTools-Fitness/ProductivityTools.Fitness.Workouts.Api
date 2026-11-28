@@ -104,7 +104,9 @@ class CoachServiceTest {
                 List.of(), List.of(), List.of(), "# Raport"
         ));
         when(exerciseRepository.findAvailableExercisesForUser(1L)).thenReturn(List.of(ohp));
-        when(geminiClient.generateContent(anyString(), anyList(), eq(true))).thenReturn("""
+        when(geminiClient.getModel()).thenReturn("gemini-3.8-flash");
+        when(geminiClient.generateContentDetailed(anyString(), anyList(), eq(true))).thenReturn(
+                new GeminiClient.GeminiResult("""
                 ```json
                 {
                   "title": "Fundament — Sobota",
@@ -128,9 +130,9 @@ class CoachServiceTest {
                   ]
                 }
                 ```
-                """);
+                """, 420L, 1200, 180, 1380));
 
-        PlannedWorkoutDto plan = coachService.planWorkout(new PlanWorkoutRequest("Sobota w klatce", 45, 90));
+        PlannedWorkoutDto plan = coachService.planWorkout(new PlanWorkoutRequest("Sobota w klatce", 45, 90, true));
 
         assertEquals("Fundament — Sobota", plan.title());
         assertEquals("Dokładamy 2.5 kg na OHP.", plan.coachSummary());
@@ -139,6 +141,9 @@ class CoachServiceTest {
         assertEquals("barbell military press", plan.exercises().get(0).exerciseName());
         assertEquals(2, plan.exercises().get(0).sets().size());
         assertEquals(0, plan.exercises().get(0).sets().get(0).weightKg().compareTo(new BigDecimal("32.5")));
+        assertNotNull(plan.debug());
+        assertEquals(1380, plan.debug().totalTokenCount());
+        assertEquals(1, plan.debug().sentMessages().size());
     }
 
     @Test
@@ -166,7 +171,8 @@ class CoachServiceTest {
                                 new PlannedSetDto(new BigDecimal("32.5"), 8, null),
                                 new PlannedSetDto(new BigDecimal("32.5"), 8, null)
                         )
-                ))
+                )),
+                null
         );
 
         Workout saved = coachService.applyPlan(plan);
@@ -190,12 +196,15 @@ class CoachServiceTest {
                 new TrainingReportDto.SummaryDto(5, 1.0, 50, 5000.0, 35.0),
                 List.of(), List.of(), List.of(), "# Raport"
         ));
-        when(geminiClient.generateContent(anyString(), anyList(), eq(false))).thenReturn("Świetny progres!");
-        when(geminiClient.getModel()).thenReturn("gemini-2.5-flash");
+        when(geminiClient.generateContentDetailed(anyString(), anyList(), eq(false)))
+                .thenReturn(new GeminiClient.GeminiResult("Świetny progres!", 310L, 900, 50, 950));
+        when(geminiClient.getModel()).thenReturn("gemini-3.8-flash");
 
-        CoachChatResponse resp = coachService.chat(new CoachChatRequest("Jak mój progres?", List.of(), 90));
+        CoachChatResponse resp = coachService.chat(new CoachChatRequest("Jak mój progres?", List.of(), 90, true));
 
         assertEquals("Świetny progres!", resp.reply());
-        assertEquals("gemini-2.5-flash", resp.model());
+        assertEquals("gemini-3.8-flash", resp.model());
+        assertNotNull(resp.debug());
+        assertEquals("Świetny progres!", resp.debug().rawResponse());
     }
 }

@@ -62,7 +62,19 @@ public class GeminiClient {
 
     public record Message(String role, String text) {}
 
+    public record GeminiResult(
+            String text,
+            long durationMs,
+            Integer promptTokenCount,
+            Integer candidatesTokenCount,
+            Integer totalTokenCount
+    ) {}
+
     public String generateContent(String systemInstruction, List<Message> messages, boolean jsonOutput) {
+        return generateContentDetailed(systemInstruction, messages, jsonOutput).text();
+    }
+
+    public GeminiResult generateContentDetailed(String systemInstruction, List<Message> messages, boolean jsonOutput) {
         if (!isConfigured()) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
@@ -90,6 +102,7 @@ public class GeminiClient {
         body.put("contents", contents);
         body.put("generationConfig", generationConfig);
 
+        long startedAt = System.currentTimeMillis();
         try {
             GeminiApiResponse response = restClient.post()
                     .uri("/v1beta/models/{model}:generateContent", model)
@@ -98,6 +111,8 @@ public class GeminiClient {
                     .body(body)
                     .retrieve()
                     .body(GeminiApiResponse.class);
+
+            long durationMs = System.currentTimeMillis() - startedAt;
 
             if (response == null || response.candidates() == null || response.candidates().isEmpty()) {
                 log.error("Empty response from Gemini API for model {}", model);
@@ -119,7 +134,14 @@ public class GeminiClient {
                 log.error("Gemini returned blank text for model {}", model);
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Gemini returned blank text");
             }
-            return text;
+            UsageMetadata usage = response.usageMetadata();
+            return new GeminiResult(
+                    text,
+                    durationMs,
+                    usage != null ? usage.promptTokenCount() : null,
+                    usage != null ? usage.candidatesTokenCount() : null,
+                    usage != null ? usage.totalTokenCount() : null
+            );
         } catch (RestClientResponseException ex) {
             log.error("Gemini API error ({}) for model {}: {}", ex.getStatusCode().value(), model, ex.getResponseBodyAsString());
             throw new ResponseStatusException(
@@ -131,7 +153,10 @@ public class GeminiClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record GeminiApiResponse(List<Candidate> candidates) {}
+    record GeminiApiResponse(List<Candidate> candidates, UsageMetadata usageMetadata) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record UsageMetadata(Integer promptTokenCount, Integer candidatesTokenCount, Integer totalTokenCount) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Candidate(Content content) {}
