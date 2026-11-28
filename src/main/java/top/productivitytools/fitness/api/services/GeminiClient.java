@@ -1,5 +1,8 @@
 package top.productivitytools.fitness.api.services;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -18,6 +21,8 @@ import java.util.Map;
  */
 @Component
 public class GeminiClient {
+
+    private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
 
     public static final String DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com";
 
@@ -87,20 +92,20 @@ public class GeminiClient {
 
         try {
             GeminiApiResponse response = restClient.post()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/v1beta/models/{model}:generateContent")
-                            .queryParam("key", apiKey)
-                            .build(model))
+                    .uri("/v1beta/models/{model}:generateContent", model)
+                    .header("x-goog-api-key", apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()
                     .body(GeminiApiResponse.class);
 
             if (response == null || response.candidates() == null || response.candidates().isEmpty()) {
+                log.error("Empty response from Gemini API for model {}", model);
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Empty response from Gemini API");
             }
             Candidate first = response.candidates().get(0);
             if (first.content() == null || first.content().parts() == null || first.content().parts().isEmpty()) {
+                log.error("Gemini returned no content parts for model {}", model);
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Gemini returned no content parts");
             }
             StringBuilder sb = new StringBuilder();
@@ -111,10 +116,12 @@ public class GeminiClient {
             }
             String text = sb.toString().trim();
             if (text.isBlank()) {
+                log.error("Gemini returned blank text for model {}", model);
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Gemini returned blank text");
             }
             return text;
         } catch (RestClientResponseException ex) {
+            log.error("Gemini API error ({}) for model {}: {}", ex.getStatusCode().value(), model, ex.getResponseBodyAsString());
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "Gemini API error (" + ex.getStatusCode().value() + "): " + ex.getResponseBodyAsString(),
@@ -123,8 +130,15 @@ public class GeminiClient {
         }
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     record GeminiApiResponse(List<Candidate> candidates) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     record Candidate(Content content) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     record Content(List<Part> parts) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     record Part(String text) {}
 }
