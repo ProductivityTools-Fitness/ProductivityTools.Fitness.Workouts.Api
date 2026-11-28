@@ -1,0 +1,10 @@
+[Unit]
+Description=Restore local ptfitness-workouts PostgreSQL database from GCS Cloud SQL export
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fitness-db-restore/restore-db-from-gcs.sh
+StandardOutput=journal
+StandardError=journal

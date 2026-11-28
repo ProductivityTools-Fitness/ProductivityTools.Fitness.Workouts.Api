@@ -134,3 +134,29 @@ jobs:
         # enable, not just start: without it the service would not come back after a VM reboot
         sudo systemctl enable --now fitness-workouts-api
         sudo systemctl restart fitness-workouts-api
+
+    - name: Configure daily DB restore from GCS (local backup servers)
+      if: matrix.local-db == true
+      run: |
+        echo "Installing daily GCS -> local PostgreSQL restore script and systemd timer..."
+        sudo mkdir -p /opt/fitness-db-restore
+        sudo cp deployment/download-gcs-backup.py /opt/fitness-db-restore/download-gcs-backup.py
+        sudo cp deployment/restore-db-from-gcs.sh /opt/fitness-db-restore/restore-db-from-gcs.sh
+        sudo chmod 755 /opt/fitness-db-restore/download-gcs-backup.py /opt/fitness-db-restore/restore-db-from-gcs.sh
+
+        if [ ! -x /opt/fitness-db-restore/.venv/bin/python3 ]; then
+          if ! python3 -m venv --help >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y python3-venv
+          fi
+          sudo python3 -m venv /opt/fitness-db-restore/.venv
+        fi
+
+        if ! /opt/fitness-db-restore/.venv/bin/python3 -c "import google.cloud.storage" >/dev/null 2>&1; then
+          sudo /opt/fitness-db-restore/.venv/bin/pip install --no-cache-dir google-cloud-storage
+        fi
+
+        sudo cp deployment/fitness-workouts-db-restore.service /etc/systemd/system/fitness-workouts-db-restore.service
+        sudo cp deployment/fitness-workouts-db-restore.timer /etc/systemd/system/fitness-workouts-db-restore.timer
+        sudo systemctl daemon-reload
+        sudo systemctl enable --now fitness-workouts-db-restore.timer
+        systemctl list-timers --no-pager fitness-workouts-db-restore.timer || true

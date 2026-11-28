@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily restore of local ptfitness-workouts PostgreSQL database from GCS
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
