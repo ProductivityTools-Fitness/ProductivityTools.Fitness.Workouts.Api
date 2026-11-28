@@ -103,6 +103,7 @@ jobs:
         DB_USER: ${{ matrix.db-user }}
         DB_PASS: ${{ secrets.DB_PASSWORD }}
         CATALOG_API_URL: ${{ matrix.catalog-api-url }}
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       run: |
         echo "Configuring environment variables and systemd service file..."
         
@@ -116,6 +117,10 @@ jobs:
 
         if [ -n "$DB_PASS" ]; then
           echo "DB_PASSWORD=$DB_PASS" >> /tmp/fitness-workouts-api.env
+        fi
+
+        if [ -n "$GEMINI_API_KEY" ]; then
+          echo "GEMINI_API_KEY=$GEMINI_API_KEY" >> /tmp/fitness-workouts-api.env
         fi
 
         sudo mv /tmp/fitness-workouts-api.env /opt/fitness-workouts-api/fitness-workouts-api.env
