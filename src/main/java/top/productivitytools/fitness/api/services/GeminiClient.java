@@ -33,7 +33,7 @@ public class GeminiClient {
     @Autowired
     public GeminiClient(
             @Value("${gemini.api.key:}") String apiKey,
-            @Value("${gemini.api.model:gemini-2.5-flash}") String model,
+            @Value("${gemini.api.model:gemini-3.8-flash}") String model,
             @Value("${gemini.api.base-url:" + DEFAULT_BASE_URL + "}") String baseUrl
     ) {
         this(
@@ -49,7 +49,7 @@ public class GeminiClient {
     public GeminiClient(RestClient restClient, String apiKey, String model) {
         this.restClient = restClient;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
-        this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-2.5-flash";
+        this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-3.8-flash";
     }
 
     public boolean isConfigured() {
