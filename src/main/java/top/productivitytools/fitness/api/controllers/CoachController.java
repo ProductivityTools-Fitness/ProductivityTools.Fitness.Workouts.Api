@@ -1,7 +1,9 @@
 package top.productivitytools.fitness.api.controllers;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.CoachChatRequest;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.CoachChatResponse;
 import top.productivitytools.fitness.api.dto.coach.CoachDtos.CoachProfileDto;
@@ -11,12 +13,24 @@ import top.productivitytools.fitness.api.dto.coach.CoachDtos.PlannedWorkoutDto;
 import top.productivitytools.fitness.api.entities.Workout;
 import top.productivitytools.fitness.api.services.CoachService;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping({"/api/coach", "/coach"})
 @RequiredArgsConstructor
 public class CoachController {
 
     private final CoachService coachService;
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleStatusException(ResponseStatusException ex) {
+        String reason = ex.getReason() != null ? ex.getReason() : ex.getMessage();
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of(
+                "status", ex.getStatusCode().value(),
+                "error", ex.getStatusCode().toString(),
+                "message", reason != null ? reason : "Unexpected error"
+        ));
+    }
 
     @GetMapping("/status")
     public CoachStatusDto getStatus() {
