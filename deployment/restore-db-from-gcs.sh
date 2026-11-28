@@ -11,7 +11,7 @@ SERVICE_NAME="${SERVICE_NAME:-fitness-workouts-api}"
 RESTORE_DIR="${RESTORE_DIR:-/opt/fitness-db-restore}"
 VENV_PYTHON="${RESTORE_DIR}/.venv/bin/python3"
 DOWNLOADER="${RESTORE_DIR}/download-gcs-backup.py"
-KEY_FILENAME="PT-pwujczyk-pt-backup-reader.json"
+KEY_FILENAME="PT-pwujczyk-pt-db-backup-reader.json"
 
 resolve_key_file() {
   if [[ -n "${GCP_KEY_FILE:-}" && -f "${GCP_KEY_FILE}" ]]; then
