@@ -132,7 +132,7 @@ public class WorkoutService {
 
             Optional<WorkoutExercise> pastExerciseOpt = findPastExercise(userId, exerciseId, workout.getId(), workout.getStartTime());
 
-            int defaultRestSeconds = workout.getUser() != null ? workout.getUser().getDefaultRestTimerSeconds() : 90;
+            int defaultRestSeconds = workout.getUser() != null ? workout.getUser().getDefaultRestTimerSeconds() : 60;
             Integer restTimer = pastExerciseOpt.map(WorkoutExercise::getRestTimerSeconds)
                     .filter(rt -> rt != null && rt > 0)
                     .orElse(defaultRestSeconds);

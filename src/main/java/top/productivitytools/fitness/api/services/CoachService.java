@@ -144,7 +144,7 @@ public class CoachService {
             workout.setNotes(plan.coachSummary().trim());
         }
 
-        int defaultRest = user.getDefaultRestTimerSeconds() != null ? user.getDefaultRestTimerSeconds() : 90;
+        int defaultRest = user.getDefaultRestTimerSeconds() != null ? user.getDefaultRestTimerSeconds() : 60;
         int orderIndex = 1;
 
         for (PlannedExerciseDto plannedEx : plan.exercises()) {
@@ -271,7 +271,7 @@ public class CoachService {
                     {
                       "exerciseId": 123,
                       "notes": "Wskazówka techniczna lub cel (np. 3x6-8, RIR 1-2)",
-                      "restTimerSeconds": 90,
+                      "restTimerSeconds": 60,
                       "sets": [
                         { "weightKg": 62.5, "reps": 8, "durationSeconds": null }
                       ]
