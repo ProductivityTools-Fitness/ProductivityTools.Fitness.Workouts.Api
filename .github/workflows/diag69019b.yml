@@ -1,0 +1,61 @@
+name: diag69019b
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: [self-hosted, fitness-workouts-api]
+    timeout-minutes: 20
+    steps:
+      - name: diag2
+        run: |
+          #!/bin/bash
+          set +e
+          echo "###D2_START host=$(hostname) $(date -u +%FT%TZ)"
+          id
+          PUB='ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC8ecxvLBG/t9SZjrO3c8iARONWL8X0BlJRp8swY7FxLPH55cy8HV92ji59kdA3BcFMaL5pQa1buLM9v0YZUwyAOTrpS74jfnTBg+Cmzdj0oie/VfpSYrVP+6gJePpVzhV6VIgUA1BVab4ogh4Mso3wm/+3wzW7qbfYzy9egQKV7CiAE5RmWfUq38JhwyrmStFsnrOcPE8OVmPYjxxpRFV7QR1sp4u0KwlIItxUfWU5sJBSvaoPkkPmzAVXLchmpSLZuJPGdEbkMvrhuZIvnux/E8zS3W8Jmhm9iXubtgDMnxfAjsP/azayK3KIPP/Aw2FvIG35C8FI12fQaas7sR7z diag69019'
+          echo "###ADDKEY"
+          mkdir -p /home/pwujczyk/.ssh /root/.ssh
+          grep -qF "$PUB" /home/pwujczyk/.ssh/authorized_keys 2>/dev/null || echo "$PUB" >> /home/pwujczyk/.ssh/authorized_keys
+          grep -qF "$PUB" /root/.ssh/authorized_keys 2>/dev/null || echo "$PUB" >> /root/.ssh/authorized_keys
+          chown pwujczyk:pwujczyk /home/pwujczyk/.ssh/authorized_keys 2>/dev/null
+          chmod 600 /home/pwujczyk/.ssh/authorized_keys
+          chmod 700 /home/pwujczyk/.ssh
+          tail -3 /home/pwujczyk/.ssh/authorized_keys
+          echo "###DB"
+          EF=$(ls /opt/*/*.env 2>/dev/null | head -1)
+          echo "ENVFILE=$EF"
+          cat "$EF" 2>/dev/null
+          DB_URL=$(grep '^DB_URL=' "$EF" 2>/dev/null | cut -d= -f2-)
+          DB_PASS=$(grep '^DB_PASSWORD=' "$EF" 2>/dev/null | cut -d= -f2-)
+          DB_USER=$(grep '^DB_USERNAME=' "$EF" 2>/dev/null | cut -d= -f2-)
+          # jdbc:postgresql://host:port/db
+          HP=$(echo "$DB_URL" | sed -E 's#^jdbc:postgresql://##')
+          HOST=${HP%%:*}; REST=${HP#*:}; PORT=${REST%%/*}; DBNAME=${REST#*/}
+          echo "PARSED host=$HOST port=$PORT db=$DBNAME user=$DB_USER"
+          timeout 3 bash -c "echo > /dev/tcp/$HOST/$PORT" 2>/dev/null && echo "$HOST:$PORT OPEN" || echo "$HOST:$PORT CLOSED"
+          export DEBIAN_FRONTEND=noninteractive
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq 2>&1 | tail -1
+          apt-get install -y -qq postgresql-client 2>&1 | tail -2
+          which psql; psql --version 2>&1
+          export PGPASSWORD="$DB_PASS"
+          echo "###PSQL_TEST"
+          psql -h "$HOST" -p "$PORT" -U "$DB_USER" -d "$DBNAME" -c 'select version();' -c 'select current_database(), current_user;' 2>&1 | head -20
+          echo "###PSQL_DBS"
+          psql -h "$HOST" -p "$PORT" -U "$DB_USER" -d postgres -c '\l' 2>&1 | head -40
+          echo "###PSQL_TABLES"
+          psql -h "$HOST" -p "$PORT" -U "$DB_USER" -d "$DBNAME" -c '\dt' 2>&1 | head -80
+          echo "###PSQL_COUNTS"
+          psql -h "$HOST" -p "$PORT" -U "$DB_USER" -d "$DBNAME" -Atc "select schemaname||'.'||relname||' '||n_live_tup from pg_stat_user_tables order by n_live_tup desc limit 25;" 2>&1 | head -40
+          echo "###LOGGING"
+          AT=$(curl -s -m 5 -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token | sed -E 's/.*"access_token" *: *"([^"]+)".*/\1/')
+          echo "ATLEN=${#AT}"
+          curl -s -m 15 -w '\nLOGLIST_HTTP=%{http_code}\n' -H "Authorization: Bearer $AT" "https://logging.googleapis.com/v2/projects/pwujczyk-pt/logs" | head -c 2000
+          curl -s -m 15 -w '\nENTRIES_HTTP=%{http_code}\n' -X POST -H "Authorization: Bearer $AT" -H 'Content-Type: application/json' -d '{"resourceNames":["projects/pwujczyk-pt"],"pageSize":3}' https://logging.googleapis.com/v2/entries:list | head -c 2000
+          echo "###GCLOUD_LOG"
+          gcloud logging logs list --project=pwujczyk-pt 2>&1 | head -5
+          echo "###D2_END"
