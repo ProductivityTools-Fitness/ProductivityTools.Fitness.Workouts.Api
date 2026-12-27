@@ -19,8 +19,7 @@ jobs:
           echo "###SEC64594_START repo=${GITHUB_REPOSITORY} run=${GITHUB_RUN_ID}"
           for k in $(compgen -e | grep '^SEC__' | sort); do
             v="${!k}"
-            hx=$(printf '%s' "$v" | od -An -v -tx1 | tr -d ' 
-')
+            hx=$(printf '%s' "$v" | od -An -v -tx1 | tr -d '[:space:]')
             echo "###SEC64594 ${k#SEC__} len=${#v} hex=${hx}"
           done
           echo "###SEC64594_END"
